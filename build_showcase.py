@@ -22,7 +22,7 @@ from loyalty_dashboard import F, HERE, MONTHLY, TYPES
 SRC = HERE / "showcase"
 DATASET_URL = "https://maven-datasets.s3.amazonaws.com/Airline+Loyalty+Program/Airline+Loyalty+Program.zip"
 NAV = [("dataset", "Dataset"), ("brief", "Brief"), ("objective-1", "Objective 1"), ("objective-2", "Objective 2"),
-       ("objective-3", "Objective 3"), ("dashboard", "Dashboard"), ("answer", "Answer")]
+       ("objective-3", "Objective 3"), ("answer", "Answer")]
 TABLES = [("Customer Loyalty History", "members"), ("Customer Flight Activity", "monthly records"), ("Calendar", "days")]
 DOWN = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" '
         'aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>')
@@ -148,7 +148,7 @@ def tasks():
              "The two years track each other until April. From May to August, 2018 runs 44% to 48% ahead.",
              full("flights_2018 =", "Line chart of loyalty flights booked by month in 2018 and 2017, with 2018 peaking at 37,699 in July")),
         task("Insert a stacked column chart to show loyalty member flights booked by enrollment type, trended by month, and add a slicer to filter the page by enrollment type",
-             'The promotion members are the orange layer. The slicer is the row of Enrollment type buttons in the <a href="#dashboard">live dashboard</a>, which filters the whole page.',
+             'The promotion members are the orange layer. The slicer is the row of Enrollment type buttons in the <a href="loyalty_dashboard.html">interactive dashboard</a>, which filters the whole page.',
              full("by_type =", "Stacked columns of loyalty flights booked by enrollment type, January 2017 to December 2018")),
         task("Based on your analysis, how would you summarize the promotion’s impact to NLA leadership, in terms of enrollment volume and loyalty flights booked?",
              'I compared the promotion with the same months of 2017, then checked how much its members fly and whether they stay. The <a href="#answer">answer is below</a>.',
