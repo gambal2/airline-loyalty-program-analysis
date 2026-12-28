@@ -1,0 +1,49 @@
+/* Shared by loyalty_dashboard.py (Dash loads assets/) and the HTML version (build_html.py inlines it) */
+:root {
+  color-scheme: light;
+  --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+  --surface: #ffffff; --plane: #f9f9f9;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--plane); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.page { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+h1 { font-size: 32px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font-size: 24px; line-height: 1.3; margin: 40px 0 12px; }
+h3 { font-size: 17px; line-height: 1.3; margin: 0; }
+.lede { max-width: 75ch; margin: 0 0 24px; font-size: 17px; }
+.note { color: var(--ink-2); font-size: 14px; margin: 4px 0 12px; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-bottom: 16px; }
+.filter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; border: 0; margin: 0; padding: 0; }
+.filter-name { color: var(--ink-2); font-size: 14px; }
+.options { display: flex; flex-wrap: wrap; gap: 6px; }
+.options button { font: inherit; font-size: 14px; min-height: 36px; padding: 0 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; cursor: pointer; }
+.options button:hover { border-color: var(--ink-2); }
+.options button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+.kpi, .card { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; }
+.kpi { padding: 14px 18px; }
+.kpi-label { display: block; color: var(--ink-2); font-size: 14px; }
+.kpi-value { display: block; font-size: 32px; font-weight: 650; line-height: 1.25; letter-spacing: -0.02em; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card { padding: 18px 20px; min-width: 0; }
+.card.wide { grid-column: 1 / -1; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; min-height: 22px; font-size: 14px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 16px; height: 3px; }
+.legend.blocks i { width: 12px; height: 12px; border-radius: 3px; }
+
+details { border-top: 1px solid var(--grid); margin-top: 12px; padding-top: 10px; font-size: 14px; }
+summary { cursor: pointer; width: fit-content; }
+.table-wrap { max-height: 320px; overflow: auto; margin-top: 10px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 5px 10px; border-bottom: 1px solid var(--grid); }
+th { position: sticky; top: 0; background: var(--surface); }
+th:first-child, td:first-child { text-align: left; }
+footer { margin-top: 32px; max-width: 90ch; }
+
+@media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, 1fr); gap: 8px; } .cards { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .page { padding: 20px 12px; } h1 { font-size: 26px; } .card { padding: 14px 12px; } .kpi { padding: 10px 12px; } .kpi-value { font-size: 26px; } }
