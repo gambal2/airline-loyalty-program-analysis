@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northern Lights Air Loyalty Program</title>
+<style>
+__CSS__
+.plot { position: relative; }
+.plot svg { display: block; width: 100%; height: 300px; }
+.plot text { font-size: 12px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.plot text.mark { font-size: 13px; fill: var(--ink); }
+.tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 8px 12px; font-size: 13px; white-space: nowrap; }
+.tip[hidden] { display: none; }
+.tip div { display: flex; align-items: center; gap: 8px; }
+.tip i { width: 12px; height: 3px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <h1 id="title"></h1>
+  <p class="lede" id="lede"></p>
+  <div class="filters" id="filters-top"></div>
+  <div class="kpis" id="kpis" aria-live="polite"></div>
+  <h2>Membership</h2>
+  <div class="filters" id="filters-members"></div>
+  <div class="cards" id="cards-members"></div>
+  <h2>Flights</h2>
+  <div class="cards" id="cards-flights"></div>
+  <footer class="note" id="notes"></footer>
+</main>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmt = n => n.toLocaleString("en-US");
+const sum = a => a.reduce((x, y) => x + y, 0);
+const TYPES = DATA.types, MONTHS = DATA.months.map(m => m.split("-").map(Number));
+const choice = Object.fromEntries(Object.entries(DATA.filters).map(([k, v]) => [k, v[0]]));
+
+// Text always goes in through textContent
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+function svgEl(parent, tag, attrs, text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  parent.append(node);
+  return node;
+}
+
+/* ---------- data, the same steps as loyalty_dashboard.py ---------- */
+const typesIn = () => choice.type === "All members" ? TYPES : [choice.type];
+const monthly = measure => MONTHS.map((_, i) => sum(typesIn().map(t => DATA.values[measure][t][i])));
+const yearOf = (values, year) => values.filter((_, i) => MONTHS[i][0] === year);
+
+function membership(all) {
+  const joined = monthly("Enrollments"), left = monthly("Cancellations");
+  const first = all ? DATA.months[0] : DATA.first[choice.period], view = all ? "Month" : choice.view;
+  const groups = new Map();
+  let running = 0;
+  MONTHS.forEach(([y, m], i) => {
+    running += joined[i] - left[i];   // accumulate before filtering
+    if (DATA.months[i] < first) return;
+    const name = view === "Month" ? `${MON[m - 1]} ${y}` : view === "Quarter" ? `Q${Math.ceil(m / 3)} ${y}` : `${y}`;
+    const g = groups.get(name) || { joined: 0, left: 0 };
+    g.joined += joined[i]; g.left += left[i]; g.running = running;
+    groups.set(name, g);
+  });
+  const rows = [...groups.values()];
+  return { labels: [...groups.keys()], "Enrollments": rows.map(r => r.joined), "Cancellations": rows.map(r => r.left),
+           "Net members": rows.map(r => r.joined - r.left), "Running total": rows.map(r => r.running) };
+}
+
+/* ---------- charts ---------- */
+function niceTicks(lo, hi) {
+  const raw = (hi - lo || 1) / 5, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = Math.max(1, [1, 2, 5, 10].find(s => s * mag >= raw) * mag);
+  const ticks = [];
+  for (let t = Math.floor(lo / step) * step; t <= hi; t += step) ticks.push(t);
+  return ticks.filter(t => t >= lo * 1.12);
+}
+
+function draw(key, labels, series) {
+  const plot = $(`${key}-plot`), svg = plot.querySelector("svg"), tip = plot.querySelector(".tip");
+  const W = plot.clientWidth, H = 300, L = 48, R = 12, T = 20, B = 28, n = labels.length;
+  const lines = key === "trend" || key === "yoy";
+  const totals = labels.map((_, i) => lines ? series[0].values[i] : sum(series.map(s => s.values[i])));
+  const all = lines ? series.flatMap(s => s.values) : totals;
+  const lo = Math.min(0, ...all), hi = Math.max(1, ...all) * 1.12;
+  const band = (W - L - R) / n, x = i => L + band * (i + 0.5), y = v => T + (H - T - B) * (hi - v) / (hi - lo * 1.12);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.replaceChildren();
+
+  const promo = labels.flatMap((l, i) => /^(Feb|Mar|Apr)( 2018)?$/.test(l) ? [i] : []);
+  if (promo.length) svgEl(svg, "rect", { x: x(promo[0]) - band / 2, y: T, width: band * promo.length, height: H - T - B, fill: "#191919", opacity: .07 });
+  const big = Math.max(hi, -lo) >= 10000;
+  for (const t of niceTicks(lo, hi)) {
+    svgEl(svg, "line", { x1: L, x2: W - R, y1: y(t), y2: y(t), stroke: t ? "var(--grid)" : "var(--axis)" });
+    svgEl(svg, "text", { x: L - 8, y: y(t) + 4, "text-anchor": "end" }, big && t ? `${t / 1000}K` : fmt(t));
+  }
+  const room = Math.max(2, Math.floor((W - L - R) / 70));
+  const step = [1, 2, 3, 6, 12, 24, 36].find(s => n / s <= room) || n;
+  const jan = n > 12 ? Math.max(0, labels.findIndex(l => l.startsWith("Jan"))) % step : 0;
+  for (let i = jan; i < n; i += step) svgEl(svg, "text", { x: x(i), y: H - 8, "text-anchor": "middle" }, labels[i]);
+
+  const guide = svgEl(svg, "rect", { y: T, width: lines ? 1 : band, height: H - T - B, fill: lines ? "var(--ink-2)" : "#191919", opacity: 0 });
+  if (lines) {
+    for (const s of [...series].reverse()) {
+      svgEl(svg, "polyline", { points: s.values.map((v, i) => `${x(i)},${y(v)}`).join(" "), fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" });
+      if (n <= 12) s.values.forEach((v, i) => svgEl(svg, "circle", { cx: x(i), cy: y(v), r: 5, fill: s.color, stroke: "#fff", "stroke-width": 2 }));
+    }
+  } else {
+    const w = Math.min(24, band * .8);
+    labels.forEach((_, i) => {
+      let base = 0;
+      const last = series.findLastIndex(s => s.values[i]);
+      series.forEach((s, k) => {
+        const v = s.values[i];
+        if (!v) return;
+        const gap = k > 0 && base ? 2 : 0, y0 = y(base) - gap, y1 = y(base + v), dir = v > 0 ? 1 : -1;
+        const h = Math.abs(y0 - y1), r = k === last ? Math.min(4, w / 2, h) : 0, a = x(i) - w / 2;
+        svgEl(svg, "path", { fill: s.color, d: `M${a},${y0}V${y1 + dir * r}Q${a},${y1} ${a + r},${y1}H${a + w - r}Q${a + w},${y1} ${a + w},${y1 + dir * r}V${y0}Z` });
+        base += v;
+      });
+    });
+  }
+  const mark = key === "running" ? n - 1 : totals.indexOf(Math.max(...totals));
+  svgEl(svg, "text", { class: "mark", x: Math.min(x(mark), W - R - 18), y: y(totals[mark]) - 8, "text-anchor": "middle" }, fmt(totals[mark]));
+
+  // Hover and arrow keys read out every series at that period
+  let at = -1;
+  const show = i => {
+    at = i;
+    guide.setAttribute("x", lines ? x(i) : x(i) - band / 2);
+    guide.setAttribute("opacity", lines ? .6 : .08);
+    const rows = series.map(s => [s.color, s.values[i], s.name]);
+    if (key === "types" && series.length > 1) rows.push(["transparent", totals[i], "Total"]);
+    tip.replaceChildren(el("div", { textContent: labels[i] }), ...rows.map(([color, v, name]) => {
+      const key = el("i"); key.style.background = color;
+      return el("div", {}, key, el("strong", { textContent: fmt(v) }), el("span", { textContent: name }));
+    }));
+    tip.hidden = false;
+    const left = x(i) + 14 + tip.offsetWidth > W ? x(i) - 14 - tip.offsetWidth : x(i) + 14;
+    tip.style.transform = `translate(${Math.max(0, left)}px, ${T}px)`;
+  };
+  const hide = () => { at = -1; tip.hidden = true; guide.setAttribute("opacity", 0); };
+  const clamp = i => Math.max(0, Math.min(n - 1, i));
+  svg.onpointermove = svg.onpointerdown = e => show(clamp(Math.floor((e.clientX - svg.getBoundingClientRect().left - L) / band)));
+  svg.onpointerleave = svg.onblur = hide;
+  svg.onkeydown = e => {
+    const move = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (move) { e.preventDefault(); show(at < 0 ? (move > 0 ? 0 : n - 1) : clamp(at + move)); }
+    if (e.key === "Escape") hide();
+  };
+  hide();
+}
+
+function fillCard(key, labels, series) {
+  series = series.map(s => ({ ...s, color: DATA.colors[s.name] }));
+  $(`${key}-legend`).replaceChildren(...(series.length < 2 ? [] : series.map(s => {
+    const swatch = el("i"); swatch.style.background = s.color;
+    return el("span", {}, swatch, s.name);
+  })));
+  const cols = key === "types" && series.length > 1
+    ? [...series, { name: "Total", values: labels.map((_, i) => sum(series.map(s => s.values[i]))) }] : series;
+  const head = el("tr", {}, ...["Period", ...cols.map(c => c.name)].map(t => el("th", { scope: "col", textContent: t })));
+  const body = labels.map((l, i) => el("tr", {}, el("td", { textContent: l }), ...cols.map(c => el("td", { textContent: fmt(c.values[i]) }))));
+  $(`${key}-table`).replaceChildren(el("table", {}, el("thead", {}, head), el("tbody", {}, ...body)));
+  draw(key, labels, series);
+}
+
+/* ---------- page ---------- */
+function update() {
+  document.querySelectorAll("[data-filter]").forEach(b => {
+    const on = choice[b.dataset.filter] === b.textContent;
+    b.className = on ? "on" : "";
+    b.setAttribute("aria-pressed", on);
+  });
+  const m = membership(false), whole = membership(true), flights = monthly("Flights");
+  const now = yearOf(flights, 2018), before = yearOf(flights, 2017);
+  const change = sum(now) / sum(before) - 1;
+  const tiles = {
+    "Total enrollments": fmt(sum(whole["Enrollments"])), "Total cancellations": fmt(sum(whole["Cancellations"])),
+    "Net members, Dec 2018": fmt(whole["Running total"].at(-1)), "Loyalty flights, 2018": fmt(sum(now)),
+    "Change from 2017": sum(before) ? `${change < 0 ? "" : "+"}${(change * 100).toFixed(1)}%` : "n/a",
+  };
+  $("kpis").replaceChildren(...Object.entries(tiles).map(([k, v]) => el("div", { className: "kpi" },
+    el("span", { className: "kpi-label", textContent: k }), el("span", { className: "kpi-value", textContent: v }))));
+
+  for (const key of ["trend", "net", "running"]) fillCard(key, m.labels, DATA.charts[key][3].map(name => ({ name, values: m[name] })));
+  fillCard("yoy", MON, [{ name: "2018", values: now }, { name: "2017", values: before }].filter(s => sum(s.values)));
+  const from = DATA.months.indexOf("2017-01");
+  fillCard("types", MONTHS.slice(from).map(([y, mo]) => `${MON[mo - 1]} ${y}`),
+           typesIn().map(name => ({ name, values: DATA.values.Flights[name].slice(from) })));
+}
+
+function filter(name, label) {
+  const buttons = DATA.filters[name].map(o => {
+    const b = el("button", { type: "button", textContent: o, onclick: () => { choice[name] = o; update(); } });
+    b.dataset.filter = name;
+    return b;
+  });
+  const group = el("div", { className: "filter" }, el("span", { className: "filter-name", textContent: label }), el("div", { className: "options" }, ...buttons));
+  group.setAttribute("role", "group"); group.setAttribute("aria-label", label);
+  return group;
+}
+
+function card(key) {
+  const [title, note, wide] = DATA.charts[key];
+  const plot = el("div", { className: "plot", id: `${key}-plot` });
+  const svg = svgEl(plot, "svg", { tabindex: 0, role: "img", "aria-label": `${title}. ${note} Use the left and right arrow keys to read each period.` });
+  plot.append(el("div", { className: "tip", hidden: true, role: "status" }));
+  return el("section", { className: wide ? "card wide" : "card" }, el("h3", { textContent: title }), el("p", { className: "note", textContent: note }),
+    el("div", { className: key === "types" ? "legend blocks" : "legend", id: `${key}-legend` }), plot,
+    el("details", {}, el("summary", { textContent: "Show the table" }), el("div", { className: "table-wrap", id: `${key}-table` })));
+}
+
+$("title").textContent = DATA.title; $("lede").textContent = DATA.lede; $("notes").textContent = DATA.notes;
+$("filters-top").append(filter("type", "Enrollment type"));
+$("filters-members").append(filter("period", "Dates"), filter("view", "View by"));
+$("cards-members").append(...["trend", "net", "running"].map(card));
+$("cards-flights").append(...["yoy", "types"].map(card));
+update();
+let width = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; update(); } });
+</script>
+</body>
+</html>
